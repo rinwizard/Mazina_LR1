@@ -138,14 +138,14 @@ void RedactPipes(unordered_map<int, Pipe>& pipes) { //редактировать
 void RedactCSs(unordered_map<int, CS>& css) { //редактировать кс
     int task;
     int action;
-    action = GetCorrectNumber(1, 2, "Edit Pipe(s) - 1, Delete Pipe(s) - 2 (0 -  exit)");
+    action = GetCorrectNumber(1, 2, "Edit CS(s) - 1, Delete CS(s) - 2 (0 -  exit)");
     if (action == 0)
         return;
 
-    task = GetCorrectNumber(0, 3, "One Pipe - 1, Multiple Pipes - 2;");
+    task = GetCorrectNumber(0, 3, "One CS - 1, Multiple CSs - 2;");
     if (task == 1)
     {
-        int ID_input = GetCorrectNumber(-1, Pipe::GetMaxId(), "Enter ID: \n");
+        int ID_input = GetCorrectNumber(-1, CS::GetMaxId(), "Enter ID: \n");
         if (css.contains(ID_input))
             if (action == 1)
                 css[ID_input].RedactCS();
@@ -186,7 +186,7 @@ void RedactCSs(unordered_map<int, CS>& css) { //редактировать кс
         {
             while (true)
             {
-                int ID_input = GetCorrectNumber(0, Pipe::GetMaxId(), "Enter id: (-1 - exit)");
+                int ID_input = GetCorrectNumber(0, CS::GetMaxId(), "Enter id: (-1 - exit)");
                 if (ID_input == -1)
                     return;
                 else if (css.contains(ID_input)) {
@@ -254,7 +254,7 @@ int main()
     unordered_map<int, CS> CSs;
 
     while (true) {
-        int task = GetCorrectNumber(0, 7, "---------------------------\n|1. Add a Pipe            |\n|2. Add a CS              |\n|3. Print all objects     |\n|4. Edit/delete object(s) |\n|5. Save to a file        |\n|6. Load from a file      |\n|0. Exit                  |\n---------------------------");
+        int task = GetCorrectNumber(0, 7, "---------------------------\n|1. Add a Pipe            |\n|2. Add a CS              |\n|3. Print all objects     |\n|4. Edit/delete object(s) |\n|5. Save to a file        |\n|6. Load from a file      |\n7. Connect 0. Exit                  |\n---------------------------");
         switch (task)
         {
         case 0: { //выход

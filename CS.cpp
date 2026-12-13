@@ -15,6 +15,8 @@ CS::CS() {
 	workshop_amount = 0;
 	workshop_working_amount = 0;
 	station_class = " ";
+	goes_in = { id };
+	goes_out = { id };
 }
 
 std::string CS::GetName() const {

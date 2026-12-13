@@ -47,6 +47,11 @@ void Pipe::RedactPipe()
 	in_repair = !in_repair;
 }
 
+int Pipe::GetDiameter() const
+{
+	return diameter;
+}
+
 std::istream& operator >> (std::istream& in, Pipe& p)
 {
 	std::string name = GetString("Enter Pipe's name: ");
