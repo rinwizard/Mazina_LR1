@@ -1,6 +1,5 @@
 #include "CS.h"
 #include "utils.h"
-
 #include <cmath>
 #include <unordered_map>
 #include <iostream>
@@ -15,8 +14,7 @@ CS::CS() {
 	workshop_amount = 0;
 	workshop_working_amount = 0;
 	station_class = " ";
-	goes_in = { id };
-	goes_out = { id };
+	connected_to = {};
 }
 
 std::string CS::GetName() const {
@@ -53,6 +51,15 @@ void CS::RedactCS()
 	workshop_working_amount = GetCorrectNumber(1, workshop_amount, "Enter the amount of workshops in work:");
 }
 
+void CS::ConnectCS(int CS_id)
+{
+	connected_to.insert(CS_id);
+}
+
+std::unordered_set<int> CS::GetConnections() const {
+	return connected_to;
+}
+
 std::istream& operator >> (std::istream& in, CS& cs)
 {
 	cs.name = GetString("Enter CS's name: ");
@@ -76,7 +83,15 @@ std::ostream& operator << (std::ostream& out, const CS& cs)
 
 std::ifstream& operator>>(std::ifstream& fin, CS& cs)
 {
-	fin >> cs.id >> cs.name >> cs.workshop_amount >> cs.workshop_working_amount >> cs.station_class;
+	fin >> cs.id;
+	fin >> std::ws;
+	std::getline(fin, cs.name);
+
+	fin >> cs.workshop_amount >> cs.workshop_working_amount;
+
+	fin >> std::ws;
+	std::getline(fin, cs.station_class);
+
 	return fin;
 }
 

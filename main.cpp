@@ -11,9 +11,98 @@
 #include "utils.h"
 #include "Pipe.h"
 #include "CS.h"
+#include <queue>
 
 using namespace std;
 using namespace chrono;
+
+struct Connect {
+    std::unordered_map<int, std::unordered_set<int>> adj;
+    std::unordered_map<int, int> in_degree; // степени узлов (кс)
+
+    void AddEdge(int from, int to) {
+        adj[from].insert(to);
+        in_degree[to]++;
+        if (in_degree.find(from) == in_degree.end()) {
+            in_degree[from] = 0;
+        }
+    }
+
+    void Assemble(const std::unordered_map<int, CS>& css, const std::unordered_map<int, Pipe>& pipes) {
+        adj.clear();
+        in_degree.clear();
+
+        for (const auto& [id, cs] : css) {
+            in_degree[id] = 0;
+        }
+
+        for (const auto& [id, pipe] : pipes) {
+            int from = pipe.GetGoesIn();
+            int to = pipe.GetGoesOut();
+
+            if (from != -1 && to != -1) {
+                if (css.contains(from) && css.contains(to)) {
+                    AddEdge(from, to);
+                }
+            }
+        }
+    }
+
+    std::vector<int> TopologicalSort() {
+        std::vector<int> result;
+        std::queue<int> q;
+
+        std::unordered_map<int, int> current_in_degree = in_degree;
+
+        for (const auto& [node, degree] : current_in_degree) {
+            if (degree == 0) {
+                q.push(node);
+            }
+        }
+
+        while (!q.empty()) { // алгоритм Кана
+            int u = q.front();
+            q.pop();
+            result.push_back(u);
+
+            for (int v : adj[u]) {
+                current_in_degree[v]--;
+                if (current_in_degree[v] == 0) {
+                    q.push(v);
+                }
+            }
+        }
+        return result;
+    }
+    bool HasPath(int start, int target) const { //проверка на доступность (для проверки на цикл)
+        if (start == target) return true;
+
+        std::unordered_set<int> visited;
+        std::queue<int> q;
+
+        q.push(start);
+        visited.insert(start);
+
+        while (!q.empty()) {
+            int current = q.front();
+            q.pop();
+
+            if (current == target) return true;
+
+            auto it = adj.find(current);
+            if (it != adj.end()) {
+                for (int neighbor : it->second) {
+                    if (visited.find(neighbor) == visited.end()) {
+                        visited.insert(neighbor);
+                        q.push(neighbor);
+                    }
+                }
+            }
+        }
+        return false;
+    }
+};
+
 
 template<class T, typename T_param>
 using Filter = bool(*)(const T& s, T_param param);
@@ -30,6 +119,10 @@ bool CheckByName(const CS& s, string param)
 {
     return s.GetName() == param;
 }
+bool CheckAvailableByDiameter(const Pipe& s, int diameter)
+{
+    return s.GetDiameter() == diameter && s.GetAvailability() == true && s.GetStatus() != 1;
+}
 
 bool CheckByWorkingWorkshopsPercent(const CS& cs, int param)
 {
@@ -44,7 +137,7 @@ unordered_set<int> FindObjByFilter(const unordered_map<int, T>& group, Filter<T,
     for (auto& s : group)
     {
         if (f(s.second, param))
-            res.emplace(s.first, s.second);
+            res.emplace(s.first);
     }
 
     return res;
@@ -200,6 +293,36 @@ void RedactCSs(unordered_map<int, CS>& css) { //редактировать кс
     }
 }
 
+
+void MakeAConnection(int CS_id_in, int CS_id_out, int diameter, unordered_map<int, Pipe>& pipes, unordered_map<int, CS>& css)
+{
+    // finding a pipe with a needed diameter
+    unordered_set<int> pipes_available = FindObjByFilter(pipes, CheckAvailableByDiameter, diameter);
+    while (pipes_available.empty())
+    {
+        cout << "There's no available pipes of a needed diameter. Let's create a new one." << endl;
+        Pipe p;
+        cin >> p;
+        pipes.emplace(p.GetId(), p);
+        pipes_available = FindObjByFilter(pipes, CheckAvailableByDiameter, diameter);
+    }
+    int chosen_pipe = *pipes_available.begin(); //just use the first found yay
+
+    Connect temp_graph;  //lets check for cycles if we create a connection
+    temp_graph.Assemble(css, pipes);
+    if (temp_graph.HasPath(CS_id_out, CS_id_in)) {
+        cout << "Error: a cycle will be created!" << endl;
+        return;
+    }
+
+    pipes[chosen_pipe].ConnectPipe(CS_id_in, CS_id_out);
+    pipes[chosen_pipe].ConnectPipe(CS_id_in, CS_id_out);
+    css[CS_id_in].ConnectCS(CS_id_out);
+    cout << "Connected CS '" << css[CS_id_in].GetName() << "' with id " << CS_id_in << " to CS '" << css[CS_id_out].GetName() << "' with id " << CS_id_out << endl;
+
+
+}
+
 void Load(ifstream& fin, unordered_map<int, Pipe>& pipes, unordered_map<int, CS>& css)
 {
     int pipe_amount;
@@ -252,9 +375,10 @@ int main()
     cerr_out.redirect(logfile);
     unordered_map<int, Pipe> Pipes;
     unordered_map<int, CS> CSs;
+    Connect network;
 
     while (true) {
-        int task = GetCorrectNumber(0, 7, "---------------------------\n|1. Add a Pipe            |\n|2. Add a CS              |\n|3. Print all objects     |\n|4. Edit/delete object(s) |\n|5. Save to a file        |\n|6. Load from a file      |\n7. Connect 0. Exit                  |\n---------------------------");
+        int task = GetCorrectNumber(0, 8, "-------------------------------\n|1. Add a Pipe                |\n|2. Add a CS                  |\n|3. Print all objects         |\n|4. Edit/delete object(s)     |\n|5. Save to a file            |\n|6. Load from a file          |\n|7. Connect two CSs           |\n|8. Sort network topologically|\n|0. Exit                      |\n-------------------------------");
         switch (task)
         {
         case 0: { //выход
@@ -319,6 +443,34 @@ int main()
             else
             {
                 cout << "\nCannot open file.\n";
+            }
+            break;
+        }
+        case 7: { // соединить КС
+            int CS_id_IN = GetCorrectNumber(0, CS::GetMaxId(), "Enter id of the first CS: ");
+            int CS_id_OUT = GetCorrectNumber(0, CS::GetMaxId(), "Enter id of the second CS: ");
+            int diameter = 0;
+            while (true)
+            {
+                cout << "Enter diameter (500, 700, 1000, 1400): " << endl;
+                cin >> diameter;
+                if (diameter != 500 and diameter != 700 and diameter != 1000 and diameter != 1400)
+                    cout << "Wrong diameter. Try again." << endl;
+                else { break; }
+            }
+            std::cerr << diameter;
+            MakeAConnection(CS_id_IN, CS_id_OUT, diameter, Pipes, CSs);
+            break;
+        }
+        case 8: { // сортировать матрицу топологически
+            network.Assemble(CSs, Pipes);
+            std::vector<int> sorted_order = network.TopologicalSort();
+
+            if (!sorted_order.empty()) {
+                cout << "Sorted Network:" << endl;
+                for (int id : sorted_order) {
+                    cout << "CS's id: " << id << " (" << CSs[id].GetName() << ")" << endl;
+                }
             }
             break;
         }

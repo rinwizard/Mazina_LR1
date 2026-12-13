@@ -1,0 +1,7 @@
+6
+data.txt
+3
+7
+4
+5
+500Error: there's a cycle created!
